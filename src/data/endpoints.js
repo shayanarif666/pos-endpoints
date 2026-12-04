@@ -882,7 +882,7 @@ export const tags = [
   {
     id: "sync",
     name: "Real-time Sync",
-    description: "The changes a till catches up on (GET /sync/events?after=) and the Event Catalog: what each event means and what the till does with it.",
+    description: "Real-time sync: the Socket.IO connection (/socket.io) that pushes every change to the tills at once, the catch-up API (GET /sync/events?after=) for what a till missed, and the Event Catalog: what each event means and what the till does with it.",
     enums: RESOURCE_ENUMS.sync,
   },
   {

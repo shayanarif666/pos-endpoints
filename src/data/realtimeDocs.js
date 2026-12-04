@@ -1,7 +1,8 @@
 /*
  * Real-time sync (Phase 1): the catch-up API and the Event Catalog. Every change a till must hear
  * about is saved as an event with a number (seq: 1, 2, 3… per store, no gaps); a till keeps the last
- * seq it handled and asks for what came after. Later phases push the same events over a socket.
+ * seq it handled and asks for what came after. The same events are pushed at once over the
+ * Socket.IO connection (/socket.io); the catch-up API makes sure none is lost while a till is offline.
  * The catalog here follows the backend's src/realtime/events.js: change both together.
  */
 
@@ -43,6 +44,12 @@ const EVENTS = [
   { seq: 44, type: "products.changed", action: "deleted", location: null, ids: [7], data: null, origin_device: null, at: at(4) },
 ]
 
+// The real-time socket: how a till connects and what it does with each message.
+export const SOCKET_GUIDE =
+  "Real-time (Socket.IO 4): connect to the API's base URL (without /api/v1) with path /socket.io and the access token: io(BASE_URL, { path: \"/socket.io\", transports: [\"websocket\"], auth: { token: \"<access token>\" } }) — Kotlin: io.socket:socket.io-client 2.x, IO.Options().apply { path = \"/socket.io\"; transports = arrayOf(\"websocket\"); auth = mapOf(\"token\" to token) }. A store admin may add auth.locationId (location number) to hear only that location's stock events. The socket client reconnects by itself (server restart, network drop). " +
+  "Messages: \"hello\" { last_seq, location, device } right after connecting — if last_seq is past the till's saved seq, catch up with GET /sync/events?after=<saved seq>. \"sync\" { seq, type, action, location, ids, data, origin_device, at } — the same event GET /sync/events gives, sent the moment the change is saved, to the tills that may see it (the same rooms as the API: store-wide events to every till, a location's events to that location's tills and the store admins). The till: skip it if seq ≤ its saved seq or origin_device is its own device; else handle it at once (refresh those ids), then ~1–2 s after the last \"sync\" message run the catch-up GET /sync/events?after=<saved seq>, which saves the new last_seq (skip the seqs already handled from the socket). Do not save last_seq from socket messages alone: a till does not hear other locations' events, so seq numbers jump, and only the catch-up can tell nothing was missed. \"kicked\" { reason } — the server closes the connection (signed out, deactivated); do not reconnect, show the sign-in screen. " +
+  "A refused connection: connect_error with err.message and err.data.status — 401 (bad / expired token, session ended, account or device deactivated) or 403 (not store staff, license) = sign in again; 404 = the locationId is wrong. Any other drop: the client retries by itself; meanwhile the 15-second catch-up keeps the till up to date."
+
 const ok = (message, data) => ({ label: "200 OK", status: 200, body: { success: true, message, data } })
 
 export const SYNC_EPS = [
@@ -51,12 +58,13 @@ export const SYNC_EPS = [
     tag: "sync",
     method: "GET",
     path: "/api/v1/sync/events",
-    summary: "Sync Events (catch-up)",
+    summary: "Sync Events (catch-up) & the real-time socket",
     description:
-      "Real-time sync: the changes of the store since the till's last one. Every change a till must hear about is an event numbered seq (1, 2, 3… per store, never a gap). The till saves the last seq it handled (last_seq of the reply, kept in its local database) and asks GET /sync/events?after=<that seq> — on start, after reconnecting, and every 15 seconds; with has_more true it asks again at once with the new last_seq. " +
+      "Real-time sync: the changes of the store since the till's last one. Every change a till must hear about is an event numbered seq (1, 2, 3… per store, never a gap). The till saves the last seq it handled (last_seq of the reply, kept in its local database) and asks GET /sync/events?after=<that seq> — on start, after (re)connecting the socket, after a socket event (below), and every 2 minutes as a backup (every 15 seconds when there is no socket); with has_more true it asks again at once with the new last_seq. " +
       "An event is thin: { seq, type, action (created | updated | deleted), location (location number; null = the whole store), ids (the numbers of the rows that changed; null = too many to list, refresh everything of that type), data (e.g. { kind } for discounts), origin_device (the device number of the till that made the change; null = the dashboard / server), at }. It never carries the data itself: the till fetches those rows again through the usual APIs. A till skips the events whose origin_device is its own device (it already has the change). A type the till does not know = do a full sync (new types never break an old till). Several events for the same rows close together: handle them once (wait ~0.5 s and merge). " +
       "reset: true = the till is too far behind (it missed events older than 14 days, or the store's data was cleared): do a full sync, then save last_seq and carry on from there. A till's first start: a full sync, then save the last_seq of GET /sync/events (any after) — events after it are the changes since. " +
       "Who sees what: a manager / cashier gets the store-wide events and those of their own location; a store admin gets every event, or with locationId (number or UUID) the store-wide ones and that location's. last_seq always moves past the events of other locations too. Query: after (default 0), limit (1–500, default 200), locationId (store admin). Store admin, manager or cashier. " +
+      `${SOCKET_GUIDE} ` +
       `Event Catalog: ${CATALOG}`,
     query: [
       { name: "after", default: "40", required: false },
