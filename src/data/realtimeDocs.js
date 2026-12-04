@@ -31,6 +31,19 @@ export const SYNC_EVENTS = [
     ids: "the discount numbers of data.kind: order = /discounts, bulk = /bulk-discounts, bundle = /bundle-discounts",
     pos: "GET that list again (or GET /order-discounts for every discount of a cart).",
   },
+  { type: "categories.changed", scope: "store", actions: ["created", "updated", "deleted"], ids: "category numbers", pos: "GET /categories/:id for each id (deleted = hide it); a category discount changes its products' prices too." },
+  { type: "taxes.changed", scope: "store", actions: ["created", "updated", "deleted"], ids: "tax numbers", pos: "GET /taxes again." },
+  { type: "surcharges.changed", scope: "store", actions: ["created", "updated", "deleted"], ids: "surcharge numbers", pos: "GET /payment-surcharges again." },
+  { type: "customers.changed", scope: "store", actions: ["created", "updated", "deleted"], ids: "customer numbers (a sale, refund or payment on udhaar changes the balance too)", pos: "GET /customers/:id for each id." },
+  { type: "suppliers.changed", scope: "store", actions: ["created", "updated", "deleted"], ids: "supplier numbers", pos: "GET /suppliers/:id for each id." },
+  { type: "locations.changed", scope: "store", actions: ["created", "updated", "deleted"], ids: "location numbers", pos: "GET /locations/lists again." },
+  { type: "store.settings.changed", scope: "store", actions: ["created", "updated", "deleted"], ids: "null; data.part = store (GET /stores/me) | currency (GET /currency) | tax_rates (GET /tax-rates)", pos: "GET the settings of data.part again." },
+  { type: "orders.changed", scope: "location", actions: ["created", "updated", "deleted"], ids: "order numbers (a sale, a payment, a void / cancel, a refund's figures on the order)", pos: "Sales history open: GET /orders/:id for each id; otherwise nothing." },
+  { type: "refunds.changed", scope: "location", actions: ["created", "updated", "deleted"], ids: "refund numbers", pos: "Refund history open: GET /orders/refunds again; otherwise nothing." },
+  { type: "batches.changed", scope: "location", actions: ["created", "updated", "deleted"], ids: "batch numbers (opened, closed, edited, deleted, and the totals a sale / refund / cash movement adds)", pos: "GET /batches/current (the till's own batch) or GET /batches/:id; the till's batch closed elsewhere = back to the open-batch screen." },
+  { type: "sessions.changed", scope: "location", actions: ["created", "updated", "deleted"], ids: "staff session numbers (clock in / out, edits)", pos: "GET /staff-sessions/:id (who is clocked in)." },
+  { type: "cash_movements.changed", scope: "location", actions: ["created", "updated", "deleted"], ids: "cash movement numbers (Pay In / Pay Out)", pos: "Cash movements open: GET /cash-movements/:id for each id." },
+  { type: "store.reset", scope: "store", actions: ["updated"], ids: "null", pos: "The store's data was cleared: do a full sync (as for reset: true)." },
 ]
 
 const CATALOG = SYNC_EVENTS.map(
@@ -42,6 +55,10 @@ const EVENTS = [
   { seq: 42, type: "stock.changed", action: "updated", location: 1, ids: [1, 5], data: null, origin_device: 2, at: at(2) },
   { seq: 43, type: "discounts.changed", action: "created", location: null, ids: [3], data: { kind: "bulk" }, origin_device: null, at: at(3) },
   { seq: 44, type: "products.changed", action: "deleted", location: null, ids: [7], data: null, origin_device: null, at: at(4) },
+  { seq: 45, type: "orders.changed", action: "created", location: 1, ids: [118], data: null, origin_device: 2, at: at(5) },
+  { seq: 46, type: "batches.changed", action: "updated", location: 1, ids: [9], data: null, origin_device: 2, at: at(5) },
+  { seq: 47, type: "customers.changed", action: "updated", location: null, ids: [12], data: null, origin_device: 2, at: at(5) },
+  { seq: 48, type: "store.settings.changed", action: "updated", location: null, ids: null, data: { part: "currency" }, origin_device: null, at: at(6) },
 ]
 
 // The real-time socket: how a till connects and what it does with each message.
@@ -72,10 +89,10 @@ export const SYNC_EPS = [
       { name: "locationId", default: "", required: false },
     ],
     responses: [
-      ok("OK", { reset: false, events: EVENTS, last_seq: 44, has_more: false }),
+      ok("OK", { reset: false, events: EVENTS, last_seq: 48, has_more: false }),
       { label: "200 — more to come (limit=2)", status: 200, body: { success: true, message: "OK", data: { reset: false, events: EVENTS.slice(0, 2), last_seq: 42, has_more: true } } },
-      { label: "200 — nothing new", status: 200, body: { success: true, message: "OK", data: { reset: false, events: [], last_seq: 44, has_more: false } } },
-      { label: "200 — reset (full sync)", status: 200, body: { success: true, message: "Full Sync Needed", data: { reset: true, events: [], last_seq: 44, has_more: false } } },
+      { label: "200 — nothing new", status: 200, body: { success: true, message: "OK", data: { reset: false, events: [], last_seq: 48, has_more: false } } },
+      { label: "200 — reset (full sync)", status: 200, body: { success: true, message: "Full Sync Needed", data: { reset: true, events: [], last_seq: 48, has_more: false } } },
       { label: "400", status: 400, body: { success: false, message: "after must be a whole number of 0 or more" } },
     ],
   },
