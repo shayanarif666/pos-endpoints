@@ -6,6 +6,7 @@ import { PATCH_DOCS, PATCH_REMOVED_IDS } from "./patchDocs.js"
 import { DISCOUNT_EPS } from "./discountDocs.js"
 import { STOCK_EPS } from "./stockDocs.js"
 import { CASH_EPS } from "./cashDocs.js"
+import { SYNC_EPS, SYNC_EVENTS } from "./realtimeDocs.js"
 import { DELETE_EPS, DELETE_SECTIONS, KEPT_DELETE_IDS } from "./deleteDocs.js"
 import { LICENSE_EPS } from "./licenseDocs.js"
 
@@ -405,6 +406,10 @@ export const RESOURCE_ENUMS = {
   cash: {
     type: ["pay_in", "pay_out"],
     party_type: ["supplier", "customer", "staff", "other"],
+  },
+  sync: {
+    type: SYNC_EVENTS.map((event) => event.type),
+    action: ["created", "updated", "deleted"],
   },
   suppliers: {
     location_scope: ["all", "selected"],
@@ -875,6 +880,12 @@ export const tags = [
     enums: RESOURCE_ENUMS.cash,
   },
   {
+    id: "sync",
+    name: "Real-time Sync",
+    description: "The changes a till catches up on (GET /sync/events?after=) and the Event Catalog: what each event means and what the till does with it.",
+    enums: RESOURCE_ENUMS.sync,
+  },
+  {
     id: "surcharges",
     name: "Payment Method Surcharges",
     description: "Settings › Payment Method Surcharges: what paying by a method adds to the bill.",
@@ -995,6 +1006,7 @@ const GET_SECTIONS = [
   { id: "get-user-sessions", name: "User Session History", tag: "shifts", ids: ["staff-session-list"] },
   { id: "get-batches", name: "Batch History", tag: "shifts", ids: ["batch-list"] },
   { id: "get-cash-movements", name: "Cash Movements", tag: "cash", ids: ["cash-list", "cash-get"] },
+  { id: "get-sync", name: "Real-time Sync", tag: "sync", ids: ["sync-events"] },
   { id: "get-categories", name: "Categories", tag: "categories", ids: ["cat-list", "cat-lists", "cat-get"] },
   { id: "get-products", name: "Products", tag: "products", ids: ["prod-list", "prod-lists", "prod-get", "prod-weighted", "prod-stock"] },
   { id: "get-orders", name: "Orders", tag: "orders", ids: ["order-history", "order-lists", "order-get", "refund-list", "transaction-list", "transaction-lists", "transaction-get"] },
@@ -2590,6 +2602,7 @@ export const endpoints = [
   ...DISCOUNT_EPS.filter((spec) => !DEMO_REMOVED_IDS.includes(spec.id)).map((spec) => ep(spec)),
   ...STOCK_EPS.map((spec) => ep(spec)),
   ...CASH_EPS.map((spec) => ep({ ...spec, ownResponses: true })),
+  ...SYNC_EPS.map((spec) => ep({ ...spec, ownResponses: true })),
   ...DELETE_EPS.map((spec) => ep({ ...spec, ownResponses: true })),
   ...LICENSE_EPS.map((spec) => ep(spec)),
 ]
