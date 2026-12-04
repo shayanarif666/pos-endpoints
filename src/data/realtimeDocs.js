@@ -15,14 +15,14 @@ export const SYNC_EVENTS = [
     scope: "store",
     actions: ["created", "updated", "deleted"],
     ids: "product numbers (a variant's change names its product)",
-    pos: "GET /products/:id for each id and replace that product with its variants; deleted = hide it.",
+    pos: "GET /products?ids=… (one call for all of them) and replace those products with their variants; an id missing from the reply (deleted / not sold here) = hide it.",
   },
   {
     type: "stock.changed",
     scope: "location",
     actions: ["updated"],
     ids: "product numbers (a variant's stock names its product)",
-    pos: "Refresh the qty of those products at this location (GET /products/:id, or GET /product-stocks?locationId=).",
+    pos: "GET /products/stock?ids=… (every stock row of those products and their variants) and replace their qty.",
   },
   {
     type: "discounts.changed",
@@ -31,19 +31,19 @@ export const SYNC_EVENTS = [
     ids: "the discount numbers of data.kind: order = /discounts, bulk = /bulk-discounts, bundle = /bundle-discounts",
     pos: "GET that list again (or GET /order-discounts for every discount of a cart).",
   },
-  { type: "categories.changed", scope: "store", actions: ["created", "updated", "deleted"], ids: "category numbers", pos: "GET /categories/:id for each id (deleted = hide it); a category discount changes its products' prices too." },
+  { type: "categories.changed", scope: "store", actions: ["created", "updated", "deleted"], ids: "category numbers", pos: "GET /categories?ids=… (an id missing from the reply = hide it); a category discount changes its products' prices too." },
   { type: "taxes.changed", scope: "store", actions: ["created", "updated", "deleted"], ids: "tax numbers", pos: "GET /taxes again." },
   { type: "surcharges.changed", scope: "store", actions: ["created", "updated", "deleted"], ids: "surcharge numbers", pos: "GET /payment-surcharges again." },
-  { type: "customers.changed", scope: "store", actions: ["created", "updated", "deleted"], ids: "customer numbers (a sale, refund or payment on udhaar changes the balance too)", pos: "GET /customers/:id for each id." },
-  { type: "suppliers.changed", scope: "store", actions: ["created", "updated", "deleted"], ids: "supplier numbers", pos: "GET /suppliers/:id for each id." },
+  { type: "customers.changed", scope: "store", actions: ["created", "updated", "deleted"], ids: "customer numbers (a sale, refund or payment on udhaar changes the balance too)", pos: "GET /customers?ids=…" },
+  { type: "suppliers.changed", scope: "store", actions: ["created", "updated", "deleted"], ids: "supplier numbers", pos: "GET /suppliers?ids=…" },
   { type: "locations.changed", scope: "store", actions: ["created", "updated", "deleted"], ids: "location numbers", pos: "GET /locations/lists again." },
   { type: "store.settings.changed", scope: "store", actions: ["created", "updated", "deleted"], ids: "null; data.part = store (GET /stores/me) | currency (GET /currency) | tax_rates (GET /tax-rates)", pos: "GET the settings of data.part again." },
-  { type: "orders.changed", scope: "location", actions: ["created", "updated", "deleted"], ids: "order numbers (a sale, a payment, a void / cancel, a refund's figures on the order)", pos: "Sales history open: GET /orders/:id for each id; otherwise nothing." },
+  { type: "orders.changed", scope: "location", actions: ["created", "updated", "deleted"], ids: "order numbers (a sale, a payment, a void / cancel, a refund's figures on the order)", pos: "Sales history open: GET /orders?ids=…; otherwise nothing." },
   { type: "refunds.changed", scope: "location", actions: ["created", "updated", "deleted"], ids: "refund numbers", pos: "Refund history open: GET /orders/refunds again; otherwise nothing." },
   { type: "batches.changed", scope: "location", actions: ["created", "updated", "deleted"], ids: "batch numbers (opened, closed, edited, deleted, and the totals a sale / refund / cash movement adds)", pos: "GET /batches/current (the till's own batch) or GET /batches/:id; the till's batch closed elsewhere = back to the open-batch screen." },
   { type: "sessions.changed", scope: "location", actions: ["created", "updated", "deleted"], ids: "staff session numbers (clock in / out, edits)", pos: "GET /staff-sessions/:id (who is clocked in)." },
   { type: "cash_movements.changed", scope: "location", actions: ["created", "updated", "deleted"], ids: "cash movement numbers (Pay In / Pay Out)", pos: "Cash movements open: GET /cash-movements/:id for each id." },
-  { type: "staff.changed", scope: "store", actions: ["created", "updated", "deleted"], ids: "staff (user) numbers: created, edited (name, PIN, role, location, password), deactivated, deleted", pos: "GET /staff again (the PIN list for offline sign-in). The signed-in staff member deactivated / deleted: the server also sends kicked; finish the sale on screen, then sign out." },
+  { type: "staff.changed", scope: "store", actions: ["created", "updated", "deleted"], ids: "staff (user) numbers: created, edited (name, PIN, role, location, password), deactivated, deleted", pos: "GET /staff?ids=… (the PIN list for offline sign-in; an id missing from the reply = deleted, remove it). The signed-in staff member deactivated / deleted: the server also sends kicked; finish the sale on screen, then sign out." },
   { type: "devices.changed", scope: "store", actions: ["created", "updated", "deleted"], ids: "device numbers (registered, renamed, moved, switched on / off; not the heartbeat)", pos: "GET /devices/lists again. This till switched off: the server also sends kicked; lock the till." },
   { type: "license.changed", scope: "store", actions: ["created", "updated", "deleted"], ids: "null; data { status, expires_at } of the license that changed", pos: "status expired / suspended / revoked: block selling and say why (the API answers 403 from now on, the socket stays open so the renewal reaches the till); active / trial / pending again: unblock and GET /licenses/current." },
   { type: "store.reset", scope: "store", actions: ["updated"], ids: "null", pos: "The store's data was cleared: do a full sync (as for reset: true)." },
@@ -100,3 +100,8 @@ export const SYNC_EPS = [
     ],
   },
 ]
+
+// ?ids= on the lists a till refreshes after an event: the endpoint ids of these docs entries.
+export const IDS_FILTER_EPS = ["prod-list", "prod-stock", "cat-list", "customer-list", "sup-list", "staff-list", "order-history"]
+export const IDS_FILTER_NOTE =
+  " ids: only these rows — their short numbers, comma separated (ids=5,7,9; at most 200), as a sync event's ids give them (Real-time Sync). Every matching row comes on one page (page / limit are not used); the other filters still apply. An id missing from the reply = deleted, or not sold / not seen at this location: remove it from the till. On /products/stock the ids are product numbers: every stock row of those products and their variants."

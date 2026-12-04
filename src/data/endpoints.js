@@ -6,7 +6,7 @@ import { PATCH_DOCS, PATCH_REMOVED_IDS } from "./patchDocs.js"
 import { DISCOUNT_EPS } from "./discountDocs.js"
 import { STOCK_EPS } from "./stockDocs.js"
 import { CASH_EPS } from "./cashDocs.js"
-import { SYNC_EPS, SYNC_EVENTS } from "./realtimeDocs.js"
+import { IDS_FILTER_EPS, IDS_FILTER_NOTE, SYNC_EPS, SYNC_EVENTS } from "./realtimeDocs.js"
 import { DELETE_EPS, DELETE_SECTIONS, KEPT_DELETE_IDS } from "./deleteDocs.js"
 import { LICENSE_EPS } from "./licenseDocs.js"
 
@@ -2608,6 +2608,12 @@ export const endpoints = [
 ]
   .filter(shown)
   .filter(keptDelete)
+  // Real-time sync: ?ids= on the lists a till refreshes after an event.
+  .map((item) =>
+    IDS_FILTER_EPS.includes(item.id)
+      ? { ...item, description: item.description + IDS_FILTER_NOTE, query: [...(item.query || []), { name: "ids", default: "", required: false }] }
+      : item
+  )
 
 
 export function endpointsByTag(tagId) {
