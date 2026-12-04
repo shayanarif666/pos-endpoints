@@ -5,6 +5,7 @@ import { buildUrl, sendRequest } from "../lib/request.js"
 import { defaultOf, noteWithoutDefault, ruleOf, typeOf } from "../data/bodyFields.js"
 import { allToggles, buildBody, defaultToggles } from "../data/bodyBuilder.js"
 import { JsonEditor, JsonView, Modal, ViewButton } from "./DocUi.jsx"
+import { GuideView } from "./GuideView.jsx"
 import { REPORT_COMMON, REPORT_SECTION, enumsFor, queryRowsFor } from "../data/reportSections.js"
 
 const METHOD_CLASS = {
@@ -93,7 +94,7 @@ export function EndpointCard({
   defaultOpen = false,
 }) {
   const [open, setOpen] = useState(defaultOpen)
-  // Which "View …" dialog is open: headers | fields | enums | path | query | files.
+  // Which "View …" dialog is open: guide | headers | fields | enums | path | query | files.
   const [modal, setModal] = useState(null)
   const [pathParams, setPathParams] = useState(
     Object.fromEntries(endpoint.pathParams.map((p) => [p.name, p.default ?? ""]))
@@ -343,6 +344,15 @@ export function EndpointCard({
       {open ? (
         <div className="space-y-4 border-t border-black/10 bg-white/70 p-4">
           <div className="flex flex-wrap gap-2">
+            {endpoint.guide ? (
+              <button
+                type="button"
+                onClick={() => setModal("guide")}
+                className="inline-flex h-9 items-center gap-2 rounded-md border border-[#4990e2] bg-[#4990e2] px-3 text-sm font-semibold text-white shadow-sm hover:bg-[#357abd]"
+              >
+                ⓘ Information
+              </button>
+            ) : null}
             <ViewButton
               label="View Headers"
               count={Object.keys(shownHeaders).length}
@@ -534,6 +544,11 @@ export function EndpointCard({
         </div>
       ) : null}
 
+      {modal === "guide" ? (
+        <Modal title="Information — Real-time Sync for the POS (Kotlin)" wide onClose={() => setModal(null)}>
+          <GuideView markdown={endpoint.guide} fileName="realtime-sync-pos-guide.md" />
+        </Modal>
+      ) : null}
       {modal === "headers" ? (
         <Modal title="Headers" onClose={() => setModal(null)}>
           <p className="mb-3 text-sm text-slate-500">

@@ -7,6 +7,7 @@ import { DISCOUNT_EPS } from "./discountDocs.js"
 import { STOCK_EPS } from "./stockDocs.js"
 import { CASH_EPS } from "./cashDocs.js"
 import { IDS_FILTER_EPS, IDS_FILTER_NOTE, SYNC_EPS, SYNC_EVENTS } from "./realtimeDocs.js"
+import { SYNC_GUIDE } from "./syncGuide.js"
 import { DELETE_EPS, DELETE_SECTIONS, KEPT_DELETE_IDS } from "./deleteDocs.js"
 import { LICENSE_EPS } from "./licenseDocs.js"
 
@@ -727,6 +728,8 @@ function ep({
   ownResponses = false,
   // Detailed Reporting: the sections of /reporting/:section, each with its filters (data/reportSections.js).
   sections = null,
+  // Markdown shown by the "Information" button (e.g. the real-time sync guide for the POS developer).
+  guide = null,
 }) {
   // The demo store (demo.js) gives the request / replies of the entries it drives.
   const demo = DEMO_EPS[id]
@@ -775,6 +778,7 @@ function ep({
     uploadForm,
     capture,
     sections,
+    guide,
     enums: noEnums ? null : endpointEnums(enums || RESOURCE_ENUMS[tag], effectiveBody == null ? null : bodyFieldsFor({ id, tag })),
     fields: effectiveBody == null ? null : bodyFieldsFor({ id, tag }),
   }
@@ -2602,7 +2606,7 @@ export const endpoints = [
   ...DISCOUNT_EPS.filter((spec) => !DEMO_REMOVED_IDS.includes(spec.id)).map((spec) => ep(spec)),
   ...STOCK_EPS.map((spec) => ep(spec)),
   ...CASH_EPS.map((spec) => ep({ ...spec, ownResponses: true })),
-  ...SYNC_EPS.map((spec) => ep({ ...spec, ownResponses: true })),
+  ...SYNC_EPS.map((spec) => ep({ ...spec, ownResponses: true, guide: spec.id === "sync-events" ? SYNC_GUIDE : null })),
   ...DELETE_EPS.map((spec) => ep({ ...spec, ownResponses: true })),
   ...LICENSE_EPS.map((spec) => ep(spec)),
 ]
