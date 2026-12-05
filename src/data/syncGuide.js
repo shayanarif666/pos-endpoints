@@ -123,14 +123,15 @@ val socket = IO.socket(SERVER_ROOT, opts)
 
 1. **Collect** the events to handle (a socket event, or a catch-up page).
 2. **Skip** those with \`origin_device == my device\` (the till already has its own change) — but still move \`last_seq\` past them in the catch-up.
-3. **Group by type** and merge the ids (\`products.changed [2]\` + \`products.changed [5,7]\` → one call \`?ids=2,5,7\`). Wait ~0.5 s on the socket to merge a burst.
-4. For each type, do what the Event Catalog says — usually **one call**: \`GET /<list>?ids=5,7,9\`:
+3. A bulk change on the dashboard (\`items[]\`) arrives merged: one event per kind of change, and a long request sends what it has done so far every ~2 s (so 1000 products repriced = a handful of \`products.changed\` events, not 1000). More than 500 rows in one event = \`ids: null\`.
+4. **Group by type** and merge the ids (\`products.changed [2]\` + \`products.changed [5,7]\` → one call \`?ids=2,5,7\`). Wait ~0.5 s on the socket to merge a burst.
+5. For each type, do what the Event Catalog says — usually **one call**: \`GET /<list>?ids=5,7,9\`:
    - every row in the reply → **upsert** into the local DB (replace the whole row);
    - every requested id **missing from the reply** → the row was deleted / deactivated / is not at this location → **delete or hide** it locally.
    - \`ids: null\` → refresh the whole list of that type (the same calls as the full sync for that type).
    - more than 200 ids → split into calls of 200 (\`?ids=\` takes at most 200).
-5. An **unknown type** (a newer server) → do a full sync. New types never break an old POS.
-6. After the page is handled and written to the local DB, **save \`last_seq\`** (in the same local transaction if possible). Handling an event twice is harmless (it is a refresh), so a crash before saving only repeats work.
+6. An **unknown type** (a newer server) → do a full sync. New types never break an old POS.
+7. After the page is handled and written to the local DB, **save \`last_seq\`** (in the same local transaction if possible). Handling an event twice is harmless (it is a refresh), so a crash before saving only repeats work.
 
 **Lists that take \`?ids=\`** (numbers, comma separated, at most 200; every match on one page; other filters still apply):
 \`/products\`, \`/products/stock\` (ids = product numbers → every stock row of those products and their variants), \`/categories\`, \`/customers\`, \`/suppliers\`, \`/staff\`, \`/orders\`. Their docs are the normal list entries in this app.
@@ -218,7 +219,19 @@ class SyncManager(
 // unknown type → fullSync().
 \`\`\`
 
-## 9. Rules — do / don't
+## 9. Edge cases
+
+- **Offline for a long time** (more than 14 days) → the catch-up answers \`reset: true\` → full sync. Shorter: the catch-up pages through everything (\`has_more\`), nothing is lost.
+- **App closed or crashed in the middle of a sync** → \`last_seq\` was not saved for the unfinished page → on the next start the same events come again. Handling an event twice is safe (it is a refresh), so just handle them again.
+- **Internet drops in the middle of a catch-up** → stop, keep the saved \`last_seq\`, try again on the next timer / reconnect. Never save a \`last_seq\` whose events were not written.
+- **A price changes while the item is in the cart** → the lines already in the cart keep the price they were added with; an item added after the refresh gets the new price. Do not change a cart under the cashier's hands.
+- **A product deleted / hidden while it is in the cart** → leave the cart line as it is and let the cashier finish; it disappears from search and the product grid only.
+- **The signed-in staff member or the till is blocked in the middle of a sale** → \`kicked\` arrives; finish and save that sale first, then sign out / lock.
+- **The sale screen must never wait for sync**: the catch-up and refreshes run in the background; a slow network only makes the update later.
+- **Order of events**: always by \`seq\`, never by \`at\` (clocks differ).
+- **Many events at once** (a bulk change): debounce ~0.5 s, merge ids per type, \`?ids=\` in pieces of 200.
+
+## 10. Rules — do / don't
 
 - ✅ Save \`last_seq\` only from \`GET /sync/events\`, after the events are written locally.
 - ✅ Treat every event as "refresh these rows"; never assume the event carries data.
@@ -230,7 +243,7 @@ class SyncManager(
 - ❌ Don't call one API per id — use \`?ids=\` (one call for all ids of a type).
 - ❌ Don't block the sale screen while syncing; sync runs in the background.
 
-## 10. Test checklist (with a test store)
+## 11. Test checklist (with a test store)
 
 1. Edit a product's price on the dashboard → the POS shows the new price within ~1–2 s.
 2. Sell on till A → till B (same location) shows the new stock; a till of another location does **not** get that \`stock.changed\`.
@@ -241,4 +254,7 @@ class SyncManager(
 7. Clear the store's data (super admin) → \`store.reset\` → the POS does a full sync.
 8. Restart the server → the socket reconnects by itself, \`hello\` → catch-up, nothing lost.
 9. A change made on this till does not make it refetch its own change (\`origin_device\`).
+10. Reprice 1000 products from the dashboard (bulk) → a few merged events, the POS stays usable while it refreshes.
+11. Put an item in the cart, change its price on the dashboard → the cart line keeps its price; adding it again uses the new one.
+12. Close the app in the middle of a big catch-up, open it again → it continues and ends with the same data.
 `
